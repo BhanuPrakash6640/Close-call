@@ -4,7 +4,7 @@
 
 Crashes get counted. Near misses usually don't, so nobody knows which corner is dangerous until someone gets hurt. Close Call follows the vehicles in a drone video and marks the moments when two of them cross the same spot a second or less apart.
 
-![Vehicles leave light trails that rise into a tower, where height is time](docs/trails.gif)
+<img src="docs/trails.gif" width="720" alt="Vehicles leave light trails that rise into a tower, where height is time">
 
 *Every line is a vehicle and height is time. This is 40 seconds of real traffic, drawn from the tracked positions.*
 
@@ -24,15 +24,14 @@ They're called *possible* because I haven't checked all 71 against the video by 
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[Drone video] --> B[Find vehicles<br/>YOLO26 rotated boxes]
     B --> C[Follow each one<br/>ByteTrack]
     A --> D[Steady the video<br/>ORB features]
     D --> C
-    C --> E[Split the road<br/>into 25 cm squares]
-    E --> F[Measure the gap<br/>in every square]
-    F --> G[Filter and merge]
-    G --> H[71 possible<br/>close calls]
+    C --> E[Split the road into 25 cm squares<br/>and measure the gap in each one]
+    E --> G[Filter and merge]
+    G --> H[71 possible close calls]
 ```
 
 The key idea is measuring **time**, not distance. For each 25 cm square of road, the code records when a vehicle leaves and when the next one arrives:
