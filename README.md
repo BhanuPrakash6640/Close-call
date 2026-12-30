@@ -2,6 +2,8 @@
 
 **Finds the crashes that almost happened, from drone video of a road junction.**
 
+**Live site: [close-call-ochre.vercel.app](https://close-call-ochre.vercel.app)**
+
 Crashes get counted. Near misses usually don't, so nobody knows which corner is dangerous until someone gets hurt. Close Call follows the vehicles in a drone video and marks the moments when two of them cross the same spot a second or less apart.
 
 <img src="docs/trails.gif" width="720" alt="Vehicles leave light trails that rise into a tower, where height is time">
@@ -74,7 +76,7 @@ These scores are for Ahmedabad images like the ones it trained on. **They are no
 
 ## Try it
 
-**The website** is plain HTML and JavaScript with no build step:
+**The website** is live at [close-call-ochre.vercel.app](https://close-call-ochre.vercel.app). It's plain HTML and JavaScript with no build step:
 
 ```bash
 git clone https://github.com/BhanuPrakash6640/Close-call.git

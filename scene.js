@@ -68,5 +68,7 @@ function draw(dt,t){const o=target(),v=calm?1:1-Math.exp(-dt*4.5);for(const n in
  if(n!==shown){shown=n;$('#num').textContent=n}corner.visible=now.box>.01;edge.opacity=now.box;
  const wide=C.aspect,far=small?Math.max(1,.95/wide):Math.max(1,1.5/wide),a=now.a+turn+(calm?0:Math.sin(t/9000)*.12*(1-now.box)*(where<1.6?1:.3));
  C.position.set(now.x+Math.sin(a)*now.r*far,now.y+(now.h-now.y)*far,now.z+Math.cos(a)*now.r*far);C.lookAt(now.x,now.y,now.z);const s=small?[0,.17]:[-.17,0];C.setViewOffset(W,H,s[0]*W,s[1]*H,W,H);comp.render()}
-function frame(t){requestAnimationFrame(frame);const dt=Math.min(.1,(t-last)/1000);last=t;const m=$('main').getBoundingClientRect(),q=$('.pairs').getBoundingClientRect();if(document.hidden||m.top<=0||q.top<=0&&q.bottom>=innerHeight)return;draw(dt,t)}
+// if frames are slow, drop resolution first, then the glow, so weaker laptops and phones stay smooth
+let slow=0,level=0;function tune(ms){if(ms>400||level>2)return;slow=slow*.94+ms*.06;if(slow>38&&performance.now()>4000){level++;slow=16;R.setPixelRatio(level===1?1:.8);bloom.enabled=level<3;R.setSize(W,H,false);comp.setPixelRatio(R.getPixelRatio());comp.setSize(W,H);bloom.setSize(W/2,H/2)}}
+function frame(t){requestAnimationFrame(frame);tune(t-last);const dt=Math.min(.1,(t-last)/1000);last=t;const m=$('main').getBoundingClientRect(),q=$('.pairs').getBoundingClientRect();if(document.hidden||m.top<=0||q.top<=0&&q.bottom>=innerHeight)return;draw(dt,t)}
 requestAnimationFrame(frame);window.__s={now,get where(){return where},get live(){return live},get n(){return shown}};
