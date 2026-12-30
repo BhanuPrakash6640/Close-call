@@ -1,0 +1,120 @@
+# Close Call
+
+**Finds the crashes that almost happened, from drone video of a road junction.**
+
+Crashes get counted. Near misses usually don't, so nobody knows which corner is dangerous until someone gets hurt. Close Call follows the vehicles in a drone video and marks the moments when two of them cross the same spot a second or less apart.
+
+![Vehicles leave light trails that rise into a tower, where height is time](docs/trails.gif)
+
+*Every line is a vehicle and height is time. This is 40 seconds of real traffic, drawn from the tracked positions.*
+
+## What it found
+
+In 10 minutes at Polashi junction in Dhaka, it marked **71 possible close calls**. **36 of them are in one patch of about 14 by 11 metres.**
+
+| About 0.1 s apart | 0.33 s apart |
+|:---:|:---:|
+| ![A cycle rickshaw crosses just in front of a bus](docs/rickshaw-bus.gif) | ![A motorbike crosses a spot, then a cycle rickshaw](docs/motorbike-rickshaw.gif) |
+| A cycle rickshaw clears the front of a bus | A motorbike crosses, then a cycle rickshaw |
+
+![The 71 close calls on the road, with the busiest corner outlined](docs/corner.jpg)
+
+They're called *possible* because I haven't checked all 71 against the video by hand yet.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Drone video] --> B[Find vehicles<br/>YOLO26 rotated boxes]
+    B --> C[Follow each one<br/>ByteTrack]
+    A --> D[Steady the video<br/>ORB features]
+    D --> C
+    C --> E[Split the road<br/>into 25 cm squares]
+    E --> F[Measure the gap<br/>in every square]
+    F --> G[Filter and merge]
+    G --> H[71 possible<br/>close calls]
+```
+
+The key idea is measuring **time**, not distance. For each 25 cm square of road, the code records when a vehicle leaves and when the next one arrives:
+
+```
+gap = second vehicle's arrival - first vehicle's exit
+```
+
+Road safety research calls this *post-encroachment time*. The nice part is that a time gap doesn't depend on getting the map scale exactly right.
+
+## From 1,017 down to 71
+
+My first version flagged 1,017 near misses in 10 minutes. That's more than one every second, which isn't believable. It was counting slow traffic and vehicles driving side by side.
+
+| Step | Count | Rule |
+|---|---:|---|
+| First version | 1,017 | Gap under 1.5 s, crossing at 30° or more, both moving |
+| Stricter | 111 | Gap of 1 s or less, 45° or more, the faster vehicle at 4 m/s or more, both tracked for at least 2 s |
+| Really crossing | 105 | Paths pass within 0.5 m of each other, at 45° to 150° |
+| Repeats merged | **71** | The same moment is only counted once |
+
+## The detector
+
+YOLO26s with rotated boxes, trained for 25 epochs on tiles from the DRASHTI-HaOBB drone images of Ahmedabad. Its 14 vehicle types are grouped into 4: bike, auto, car and heavy.
+
+| Tested on 500 held-out tiles (20,477 vehicles) | Score |
+|---|---:|
+| mAP50 | 0.99 |
+| mAP50-95 | 0.78 |
+
+These scores are for Ahmedabad images like the ones it trained on. **They are not its accuracy on the Dhaka video**, which has no labels to test against.
+
+## What it gets wrong
+
+- It covers 10 minutes at one junction. It finds close calls and doesn't predict crashes.
+- A small gap isn't always dangerous. Some are slow vehicles passing behind each other.
+- The model has no cycle-rickshaw type, so rickshaws are mostly labelled as bikes and some are missed. The website tells them apart by width.
+- Distances and speeds could be off by about 20%, because the scale comes from typical vehicle sizes.
+- It needs video filmed straight down. A normal CCTV angle won't work without retraining.
+
+## Try it
+
+**The website** is plain HTML and JavaScript with no build step:
+
+```bash
+git clone https://github.com/BhanuPrakash6640/Close-call.git
+cd Close-call
+python -m http.server
+```
+
+Then open http://localhost:8000. You can turn the tower of trails, watch the near misses, and click any of the 71 dots.
+
+![The website](docs/site.jpg)
+
+**The detection** runs on Kaggle:
+
+1. Run [`1_train_and_track.ipynb`](notebooks/1_train_and_track.ipynb) with a GPU. It downloads the data, trains the model and tracks the vehicles.
+2. Run [`2_near_misses_and_videos.ipynb`](notebooks/2_near_misses_and_videos.ipynb) with the first notebook's output added as an input. No GPU needed. It writes `events.csv`, a review clip of each event, a heatmap and a 3D replay.
+
+## What's in here
+
+| Path | What it is |
+|---|---|
+| `notebooks/` | Training, tracking and near-miss detection |
+| `scene.js` | The 3D scene: light trails, falling dots and the outlined corner (three.js) |
+| `page.js` | Text, counts and videos on the page |
+| `events.json` | The 71 close calls: time, gap, vehicle types and position |
+| `traffic.json` | 45 seconds of tracked vehicle paths |
+| `media/` | The film and the clips used on the site |
+
+The trained model isn't included. You can recreate it with the first notebook.
+
+## Next
+
+- Check all 71 events by hand and publish the precision
+- Add a cycle-rickshaw type to the detector
+- Run it on a junction in Hyderabad. If you have straight-down drone video of one, please [message me](https://www.linkedin.com/in/bhanu-prakash-reddy-369305393).
+
+## Credits
+
+- **Video:** [DRINF: Dhaka Road Intersection Nadir Footage](https://huggingface.co/datasets/hamimmahmud0/DRINF) by Hamim Mahmud, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), doi [10.57967/hf/10301](https://doi.org/10.57967/hf/10301). Cropped, steadied, recoloured and marked up.
+- **Training images:** [DRASHTI-HaOBB](https://zenodo.org/records/18278989), Bhavsar et al., Ahmedabad University, CC BY-NC-ND 4.0, doi [10.5281/zenodo.18278989](https://doi.org/10.5281/zenodo.18278989). Used for non-commercial training only. No images from it are in this repo.
+- **Tools:** [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) (AGPL-3.0), [three.js](https://threejs.org) (MIT), OpenCV and the Overpass font (OFL).
+
+Built by [Bhanu Prakash Reddy](https://www.linkedin.com/in/bhanu-prakash-reddy-369305393), a computer science student in Hyderabad, India.
