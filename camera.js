@@ -1,4 +1,4 @@
-// The one camera move behind the page and the film: where the camera is, and what is showing, at each moment.
+// The one camera move behind the page: where the camera is, and what is showing, at each moment.
 export default ({pch,mix,cl,E3,ss,X,Z,HX,HZ,lo,hi,N0,fps,P,at,TA})=>{
  const PX=X(P.x+P.w/2),PZ=Z(P.y+P.h/2),I=4.6,dur=39.6,K=pch;
  // traffic time: real speed, slower for the crossing, then fast

@@ -6,7 +6,7 @@
 
 Crashes get counted. Near misses usually don't, so nobody knows which corner is dangerous until someone gets hurt. Close Call follows the vehicles in a drone video and marks the moments when two of them cross the same spot a second or less apart.
 
-<img src="docs/method.gif" width="400" alt="A motorbike's path is drawn higher as time passes, then a rickshaw's path crosses just above it, 0.33 seconds later">
+<img src="docs/method.gif" width="400" alt="A motorbike's and a rickshaw's paths cross on the road, then stand up in 3D to show the 0.33 second gap between them">
 
 *The trick is to draw time as height. Two paths that cross on the road pass at different heights, and the red gap is the time between them. Nothing really lifts off the road.*
 
@@ -99,7 +99,7 @@ Then open http://localhost:8000. As you scroll, one camera move goes from the dr
 |---|---|
 | `notebooks/` | Training, tracking and near-miss detection |
 | `scene.js` | The 3D scene: lifted vehicles, trails, dots and the outlined corner (three.js) |
-| `camera.js` | The one camera move shared by the website and the film |
+| `camera.js` | The camera move as you scroll |
 | `page.js` | Text, counts and videos on the page |
 | `events.json` | The 71 close calls: time, gap, vehicle types and position |
 | `traffic.json` | 45 seconds of tracked vehicle paths |
@@ -115,7 +115,7 @@ The trained model isn't included. You can recreate it with the first notebook.
 
 ## Credits
 
-- **Video:** [DRINF: Dhaka Road Intersection Nadir Footage](https://huggingface.co/datasets/hamimmahmud0/DRINF) by Hamim Mahmud, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), doi [10.57967/hf/10301](https://doi.org/10.57967/hf/10301). Cropped, steadied, recoloured and marked up.
+- **Video:** [DRINF: Dhaka Road Intersection Nadir Footage](https://huggingface.co/datasets/hamimmahmud0/DRINF) by Hamim Mahmud, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), doi [10.57967/hf/10301](https://doi.org/10.57967/hf/10301). Cropped, steadied, recoloured and marked up. Close-ups in the film are sharpened with [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), for looks only. The detection used the original video.
 - **Training images:** [DRASHTI-HaOBB](https://zenodo.org/records/18278989), Bhavsar et al., Ahmedabad University, CC BY-NC-ND 4.0, doi [10.5281/zenodo.18278989](https://doi.org/10.5281/zenodo.18278989). Used for non-commercial training only. No images from it are in this repo.
 - **Tools:** [Ultralytics YOLO](https://github.com/ultralytics/ultralytics) (AGPL-3.0), [three.js](https://threejs.org) (MIT), OpenCV and the Overpass font (OFL).
 
