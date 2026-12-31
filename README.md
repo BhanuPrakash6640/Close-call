@@ -93,10 +93,41 @@ Then open http://localhost:8000. As you scroll, one camera move goes from the dr
 1. Run [`1_train_and_track.ipynb`](notebooks/1_train_and_track.ipynb) with a GPU. It downloads the data, trains the model and tracks the vehicles.
 2. Run [`2_near_misses_and_videos.ipynb`](notebooks/2_near_misses_and_videos.ipynb) with the first notebook's output added as an input. No GPU needed. It writes `events.csv`, a review clip of each event, a heatmap and a 3D replay.
 
+## Run it on your own video
+
+[`close_call.py`](close_call.py) does everything in one command. It needs video filmed straight down and a YOLO rotated-box model.
+
+```bash
+pip install -r requirements.txt
+python close_call.py run video.mp4 --weights vehicles.pt --out results
+```
+
+Already have tracks? Skip the detector. The CSV needs `frame,id,cls,x,y,L,W` in pixels, with x and y at the vehicle's centre:
+
+```bash
+python close_call.py run --tracks tracks.csv --fps 25 --px-per-m 16 --out results
+```
+
+| Output | What it is |
+|---|---|
+| `events.csv` | Each possible near miss, with the gap, angle, speed, braking, jerk and turning |
+| `sensitivity.csv` | How the count changes for gaps of 0.5 to 2 s and crossing angles of 15° to 60° |
+| `clips/` | A slowed-down clip of each event (needs the video) |
+| `labels.csv` | Fill in `real` with yes or no while watching the clips |
+
+Then get the precision with its 95% range:
+
+```bash
+python close_call.py score results/labels.csv
+```
+
+**Braking and swerving.** For each event, the script checks the 2.5 seconds before the second vehicle arrives. A vehicle counts as reacting if it braked or turned harder than 95% of ordinary driving by the same vehicle type in the same video. It also prints how often that happens by chance, so you can tell if the result means anything. Turning at the junction also counts as a sharp turn, so check the clips. Setting limits from ordinary driving follows the idea in [Bhavsar et al. (2026)](https://www.mdpi.com/2227-7080/14/7/442), but the rules here are simpler.
+
 ## What's in here
 
 | Path | What it is |
 |---|---|
+| `close_call.py` | The whole pipeline in one script |
 | `notebooks/` | Training, tracking and near-miss detection |
 | `scene.js` | The 3D scene: lifted vehicles, trails, dots and the outlined corner (three.js) |
 | `camera.js` | The camera move as you scroll |
