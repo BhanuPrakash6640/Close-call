@@ -6,9 +6,9 @@
 
 Crashes get counted. Near misses usually don't, so nobody knows which corner is dangerous until someone gets hurt. Close Call follows the vehicles in a drone video and marks the moments when two of them cross the same spot a second or less apart.
 
-<img src="docs/trails.gif" width="720" alt="Vehicles leave light trails that rise into a tower, where height is time">
+<img src="docs/method.gif" width="400" alt="A motorbike's path is drawn higher as time passes, then a rickshaw's path crosses just above it, 0.33 seconds later">
 
-*Every line is a vehicle and height is time. This is 40 seconds of real traffic, drawn from the tracked positions.*
+*The trick is to draw time as height. Two paths that cross on the road pass at different heights, and the red gap is the time between them. Nothing really lifts off the road.*
 
 ## What it found
 
@@ -84,7 +84,7 @@ cd Close-call
 python -m http.server
 ```
 
-Then open http://localhost:8000. You can turn the tower of trails, watch the near misses, and click any of the 71 dots.
+Then open http://localhost:8000. As you scroll, one camera move goes from the drone video to the 71 close calls. You can drag to look around and click any dot.
 
 ![The website](docs/site.jpg)
 
@@ -98,7 +98,8 @@ Then open http://localhost:8000. You can turn the tower of trails, watch the nea
 | Path | What it is |
 |---|---|
 | `notebooks/` | Training, tracking and near-miss detection |
-| `scene.js` | The 3D scene: light trails, falling dots and the outlined corner (three.js) |
+| `scene.js` | The 3D scene: lifted vehicles, trails, dots and the outlined corner (three.js) |
+| `camera.js` | The one camera move shared by the website and the film |
 | `page.js` | Text, counts and videos on the page |
 | `events.json` | The 71 close calls: time, gap, vehicle types and position |
 | `traffic.json` | 45 seconds of tracked vehicle paths |
