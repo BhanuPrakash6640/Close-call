@@ -43,18 +43,24 @@ def predict_size(img):
 
 
 def find_px_per_m(model, video, a, ref):
-    """Median length of the reference vehicle, in video pixels, over a few frames."""
+    """Try several zooms, keep the ones where the model sees most, and measure the reference vehicle there."""
     n = sum(1 for _ in frames(video, a.step * 25, a.start, a.seconds))
-    size = []
-    for i, f in frames(video, a.step * 25, a.start, a.seconds):
-        if i % max(1, n // 6):
-            continue
-        o = model.predict(f, imgsz=predict_size(f), conf=0.4, max_det=1000, device=a.device, verbose=False)[0].obb
-        if o is not None and len(o):
-            size += list(o.xywhr[o.cls.int() == ref, 2:4].max(1).values.cpu().numpy())
-    if len(size) < 5:
+    pics = [f for i, f in frames(video, a.step * 25, a.start, a.seconds) if i % max(1, n // 4) == 0][:4]
+    tests = []
+    for z in np.geomspace(0.25, 1.3, 8):
+        size, score = [], 0.0
+        for f in pics:
+            g = cv2.resize(f, None, fx=z, fy=z, interpolation=cv2.INTER_AREA if z < 1 else cv2.INTER_CUBIC)
+            o = model.predict(g, imgsz=predict_size(g), conf=0.3, max_det=1000, device=a.device, verbose=False)[0].obb
+            if o is not None and len(o):
+                size += list(o.xywhr[o.cls.int() == ref, 2:4].max(1).values.cpu().numpy() / z)
+                score += float(o.conf.sum())
+        if len(size) >= 5:
+            tests.append((score, float(np.median(size))))
+    if not tests:
         raise SystemExit("Too few reference vehicles to work out the scale. Pass --px-per-m.")
-    return float(np.median(size)) / a.ref_length
+    best = max(t[0] for t in tests)
+    return float(np.median([t[1] for t in tests if t[0] > best * 0.8])) / a.ref_length
 
 
 def track(a):
@@ -193,8 +199,8 @@ def crossings(tracks, cells, rate, ppm, max_gap, min_angle, max_angle=150):
             if turn < min_angle or A["sp"][a[3]] < MIN_SPEED or B["sp"][b[2]] < MIN_SPEED:
                 continue
             key = (min(a[4], b[4]), max(a[4], b[4]))
-            if key not in best or gap < best[key]["gap"]:
-                best[key] = dict(gap=round(gap, 2), frame=int(b[0]), first=a[4], second=b[4], first_type=A["cls"], second_type=B["cls"],
+            if key not in best or gap < best[key]["exact"]:
+                best[key] = dict(gap=round(gap, 2), exact=gap, frame=int(b[0]), first=a[4], second=b[4], first_type=A["cls"], second_type=B["cls"],
                                  angle=round(turn), x=round((cx + 0.5) * cell), y=round((cy + 0.5) * cell))
     keep = []
     for e in best.values():
@@ -203,7 +209,7 @@ def crossings(tracks, cells, rate, ppm, max_gap, min_angle, max_angle=150):
         e["fast"] = round(max(speed(B, e["frame"]), speed(A, e["frame"] - 1 - round(e["gap"] * rate))), 1)
         if (e["frame"] - max(A["fr"][0], B["fr"][0])) / rate < 0.5 or e["fast"] < FAST or e["angle"] > max_angle:
             continue
-        pa, pb = (np.stack([t[c][abs(t["fr"] - e["frame"]) <= 2 * rate] for c in ("x", "y")], 1) for t in (A, B))
+        pa, pb = (np.stack([t[c][abs(t["fr"] - e["frame"]) <= max(2, e["gap"] + 1) * rate] for c in ("x", "y")], 1) for t in (A, B))
         if np.linalg.norm(pa[:, None] - pb[None], axis=2).min() / ppm < 0.5:
             keep.append(e)
     return keep
@@ -343,7 +349,7 @@ def run(a):
     found = {ang: crossings(tracks, cells, rate, ppm, top, ang) for ang in sorted(set(ANGLES + [a.min_angle]))}
     busy = {i for e in found[min(found)] for i in (e["first"], e["second"])}
     limit, fires, base = normal_driving(tracks, busy, rate, a.percentile)
-    pick = lambda gap, ang: add_reactions(merge([dict(e) for e in found[ang] if e["gap"] <= gap + 1e-9], rate, ppm), tracks, limit, rate)
+    pick = lambda gap, ang: add_reactions(merge([dict(e) for e in found[ang] if e["exact"] <= gap], rate, ppm), tracks, limit, rate)
 
     table = []
     for ang in sorted(found):

@@ -66,6 +66,22 @@ YOLO26s with rotated boxes, trained for 25 epochs on tiles from the DRASHTI-HaOB
 
 These scores are for Ahmedabad images like the ones it trained on. **They are not its accuracy on the Dhaka video**, which has no labels to test against.
 
+## Does the result hold up?
+
+**The time limit.** I picked 1 second, so I tried others on the same 10 minutes:
+
+| Gap up to | Possible close calls | In the busiest corner |
+|---|---:|---:|
+| 0.5 s | 25 | 64% |
+| 0.75 s | 50 | 58% |
+| **1 s** | **71** | **49%** |
+| 1.5 s | 109 | 40% |
+| 2 s | 136 | 40% |
+
+The count depends a lot on the limit. The corner doesn't: it's about 2% of the picture, and it stays the worst spot at every limit, more so at shorter gaps.
+
+**Did anyone brake or swerve?** 64 of the 71 could be judged. 19 (30%) had hard braking or a sharp turn, against about 18% expected by chance. Most of those were vehicles already turning. Where paths crossed at 60° or more, it was 7 of 44 (16%), which is no more than chance. So these are close crossings at low speed, and I can't say drivers were reacting to danger.
+
 ## What it gets wrong
 
 - It covers 10 minutes at one junction. It finds close calls and doesn't predict crashes.
