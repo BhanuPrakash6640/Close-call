@@ -257,8 +257,28 @@ def normal_driving(tracks, busy, rate, pct):
     return limit, fires, d
 
 
+def cond_pet(e, A, B, limit, rate):
+    """Conditional PET, after Bhavsar et al. 2026: the follower was too fast for the gap, and it braked or turned
+    between the leader reaching the spot and the follower reaching it."""
+    dx, dy, ca, sa = e["x"] - A["x"], e["y"] - A["y"], np.cos(A["ang"]), np.sin(A["ang"])
+    on = (abs(dx * ca + dy * sa) <= A["L"] / 2 + 4) & (abs(dy * ca - dx * sa) <= A["W"] / 2 + 4) & (A["fr"] < e["frame"])
+    t1 = int(A["fr"][on][0]) if on.any() else e["frame"] - 1 - round(e["exact"] * rate)
+    speed = float(B["sp"][B["fr"] <= max(t1, B["fr"][0] + 2)].mean())
+    critical = 2 * 9.8 * 0.8 * e["exact"]
+    m = (B["fr"] >= t1) & (B["fr"] <= e["frame"])
+    acc, yaw = B["acc"][m], B["yaw"][m]
+    act = "unknown"
+    if limit and np.isfinite(acc).any():
+        lim = limit.get(B["cls"], limit[None])
+        turned = np.isfinite(yaw).any() and np.nanmax(abs(yaw)) > lim["yaw"]
+        act = "yes" if -np.nanmin(acc) > lim["brake"] or turned else "no"
+    both = "no" if speed <= critical or act == "no" else act
+    return dict(follower_speed=round(speed, 1), critical_speed=round(critical, 1), follower_reacted=act, cond_pet=both)
+
+
 def add_reactions(events, tracks, limit, rate):
     for e in events:
+        e.update(cond_pet(e, tracks[e["first"]], tracks[e["second"]], limit, rate))
         known = 0
         for who in ("first", "second"):
             t, act = tracks[e[who]], ""
@@ -320,9 +340,10 @@ def score(path):
             mid, half = (p + z * z / 2 / n) / (1 + z * z / n), z * math.sqrt(p * (1 - p) / n + z * z / 4 / n / n) / (1 + z * z / n)
             print(f"{name}: {k} of {n} are real, {p:.0%} (95% range {max(0, mid - half):.0%} to {min(1, mid + half):.0%})")
     line("All checked", int(yes.sum()), n)
-    for v in ("yes", "no"):
-        m = d["evasive"].astype(str) == v
-        line(f"Someone reacted = {v}", int((yes & m).sum()), int(((yes | no) & m).sum()))
+    for col, name in (("evasive", "Someone reacted"), ("follower_reacted", "Follower reacted in time"), ("cond_pet", "condPET")):
+        for v in ("yes", "no") if col in d else ():
+            m = d[col].astype(str) == v
+            line(f"{name} = {v}", int((yes & m).sum()), int(((yes | no) & m).sum()))
     print(f"{len(d) - n} not checked yet")
 
 
@@ -338,6 +359,10 @@ def run(a):
         if missing:
             raise SystemExit(f"{a.tracks} is missing columns: {sorted(missing)}")
     elif a.video and a.weights:
+        if a.ref_length is None and not a.px_per_m:
+            if a.ref_class.lower() != "auto":
+                raise SystemExit(f"Add --ref-length: how long is a {a.ref_class} in metres? The scale is wrong without it (a sedan is about 4.3)")
+            a.ref_length = 2.6
         df, rate, ppm = track(a)
     else:
         raise SystemExit("Give a video and --weights, or --tracks")
@@ -362,7 +387,7 @@ def run(a):
     events = pick(a.max_gap, a.min_angle)
     for n, e in enumerate(events, 1):
         e.update(event=n, time=round(e["frame"] / rate, 1))
-    cols = ["event", "time", "gap", "angle", "fast", "first_type", "second_type", "evasive", "first_reaction", "second_reaction", "x", "y", "frame", "first", "second"]
+    cols = ["event", "time", "gap", "angle", "fast", "first_type", "second_type", "evasive", "follower_reacted", "follower_speed", "critical_speed", "cond_pet", "first_reaction", "second_reaction", "x", "y", "frame", "first", "second"]
     cols += [f"{w}_{k}" for w in ("first", "second") for k in ("brake", "jerk", "yaw")]
     ev = pd.DataFrame(events).reindex(columns=cols)
     ev.to_csv(a.out / "events.csv", index=False)
@@ -370,7 +395,7 @@ def run(a):
     if labels.exists():
         print("labels.csv already exists, so it was left alone")
     else:
-        ev[["event", "time", "gap", "evasive"]].assign(real="").to_csv(labels, index=False)
+        ev[["event", "time", "gap", "evasive", "follower_reacted", "cond_pet"]].assign(real="").to_csv(labels, index=False)
     chance = None if fires is None else 1 - (1 - fires) ** 2
     json.dump(dict(fps=rate, px_per_m=ppm, max_gap=a.max_gap, min_angle=a.min_angle, vehicles=len(tracks), events=len(ev),
                    evasive=int((ev.evasive == "yes").sum()), unknown=int((ev.evasive == "unknown").sum()), chance_rate=chance,
@@ -378,12 +403,16 @@ def run(a):
     if a.video and not a.no_clips and len(ev):
         clips(a, events, rate, tracks)
 
+    typical = float(np.median([np.percentile(t["sp"], 75) for t in tracks.values()])) * 3.6 if tracks else 0
+    print(f"Scale: {ppm:.1f} px per metre. Typical moving speed: {typical:.0f} km/h. If that looks wrong, the scale is wrong.")
     print(f"\n{len(ev)} possible near misses (gap up to {a.max_gap} s, angle {a.min_angle} to 150)")
     if chance is None:
         print("Too little normal driving in this video to judge braking and swerving")
     else:
         known = int((ev.evasive != "unknown").sum())
         print(f"{int((ev.evasive == 'yes').sum())} of the {known} that could be judged had hard braking or a sharp turn. By chance you'd expect about {chance:.0%}.")
+    if len(ev):
+        print(f"{int((ev.cond_pet == 'yes').sum())} of them also pass condPET (too fast for the gap, and the follower reacted)")
     print("\nEvents by gap (down) and smallest crossing angle (across):")
     print(table.pivot(index="max_gap", columns="min_angle", values="events").to_string())
     print(f"\nSaved in {a.out}. Fill the 'real' column of labels.csv, then run: python close_call.py score {labels}")
@@ -399,7 +428,7 @@ if __name__ == "__main__":
     r.add_argument("--fps", type=float, help="frame rate of --tracks")
     r.add_argument("--px-per-m", type=float, help="pixels per metre. Worked out from --ref-class if left out")
     r.add_argument("--ref-class", default="auto", help="vehicle type used to work out the scale")
-    r.add_argument("--ref-length", type=float, default=2.6, help="its real length in metres")
+    r.add_argument("--ref-length", type=float, help="its real length in metres. Needed unless the class is auto (2.6)")
     r.add_argument("--work-px-per-m", type=float, default=16.15, help="scale the video to this before detecting")
     r.add_argument("--zoom", type=float, help="set the resize factor yourself")
     r.add_argument("--start", type=float, default=0)

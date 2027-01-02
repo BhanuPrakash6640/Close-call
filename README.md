@@ -21,7 +21,7 @@ In 10 minutes at Polashi junction in Dhaka, it marked **71 possible close calls*
 
 ![The 71 close calls on the road, with the busiest corner outlined](docs/corner.jpg)
 
-They're called *possible* because I haven't checked all 71 against the video by hand yet.
+They're called *possible* because the tool only measures the gap. I then watched all 71 clips by hand: **20 were real** (28%, 95% range 19% to 40%), meaning someone braked hard, swerved, or they almost touched. With a gap of 0.5 seconds or less, 14 of 33 were real. Above that, 6 of 38. I was the only person checking.
 
 ## How it works
 
@@ -82,6 +82,8 @@ The count depends a lot on the limit. The corner doesn't: it's about 2% of the p
 
 **Did anyone brake or swerve?** 64 of the 71 could be judged. 19 (30%) had hard braking or a sharp turn, against about 18% expected by chance. Most of those were vehicles already turning. Where paths crossed at 60° or more, it was 7 of 44 (16%), which is no more than chance. So these are close crossings at low speed, and I can't say drivers were reacting to danger.
 
+**condPET check.** The tool also applies the idea from [Bhavsar et al. 2026](https://www.mdpi.com/2227-7080/14/7/442): the following vehicle must be too fast for the gap, and must brake or turn between the first vehicle arriving and its own arrival. None of the 71 pass both. Following vehicles average about 2.4 m/s as they approach, so only 2 of the 71 were above the critical speed. Both of those were real. My version is simpler than the paper's: it uses braking and turning limits, without their change-point step. The follower reacted in time in 6, of which 2 were real, too few to say anything. On this slow junction, a small gap is still the best single sign.
+
 ## What it gets wrong
 
 - It covers 10 minutes at one junction. It finds close calls and doesn't predict crashes.
@@ -117,6 +119,8 @@ Then open http://localhost:8000. As you scroll, one camera move goes from the dr
 pip install -r requirements.txt
 python close_call.py run video.mp4 --weights vehicles.pt --out results
 ```
+
+The scale comes from the length of one vehicle type, an auto (2.6 m) by default. If your model has no autos, name another type **and its real length**, for example `--ref-class Sedan --ref-length 4.3`. With the wrong length every speed is wrong and events go missing. The script prints the typical speed so you can check.
 
 Already have tracks? Skip the detector. The CSV needs `frame,id,cls,x,y,L,W` in pixels, with x and y at the vehicle's centre:
 
@@ -156,7 +160,7 @@ The trained model isn't included. You can recreate it with the first notebook.
 
 ## Next
 
-- Check all 71 events by hand and publish the precision
+- Get a second person to check the same 71 clips
 - Add a cycle-rickshaw type to the detector
 - Run it on a junction in Hyderabad. If you have straight-down drone video of one, please [message me](https://www.linkedin.com/in/bhanu-prakash-reddy-369305393).
 
